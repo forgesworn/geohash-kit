@@ -4,6 +4,8 @@
 
 **The modern TypeScript geohash toolkit — encode, decode, cover polygons, and discover location-based Nostr events.**
 
+**Needs:** Node.js 18+ or a browser (also Deno, Bun, Workers). No network, no account, no Nostr, no Lightning.
+
 [![npm](https://img.shields.io/npm/v/geohash-kit)](https://www.npmjs.com/package/geohash-kit)
 [![licence](https://img.shields.io/npm/l/geohash-kit)](https://github.com/forgesworn/geohash-kit/blob/main/LICENSE)
 ![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)

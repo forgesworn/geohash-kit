@@ -2,6 +2,8 @@
 
 > Working with geohashes in TypeScript? Existing libraries are outdated (ngeohash: last published 2018), lack polygon coverage, or pull in heavy dependencies. geohash-kit is a zero-dependency, modern TypeScript geohash toolkit — encode, decode, cover polygons with adaptive multi-precision subdivision, and build Nostr g-tag filters.
 
+Needs: Node.js 18+ or a browser (also Deno, Bun, Workers). No network, no account, no Nostr, no Lightning.
+
 Interactive demo: https://forgesworn.github.io/geohash-kit/
 
 ESM-only. The root `geohash-kit` re-exports the whole API. Three subpath exports group it by module for smaller imports: `geohash-kit/core`, `geohash-kit/coverage`, `geohash-kit/nostr`.
