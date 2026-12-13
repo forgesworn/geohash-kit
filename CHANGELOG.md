@@ -1,4 +1,4 @@
-## Unreleased
+# [1.7.0](https://github.com/forgesworn/geohash-kit/compare/v1.6.2...v1.7.0) (2026-12-13)
 
 - Add `coverRadius` and `createRadiusFilter` for budgeted spherical coverage. Keep one-ring filters available.
 - Add `cellDimensions`, `classifyContainment` and `createGeohashIndex`.
