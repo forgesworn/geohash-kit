@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: node scripts/build-demo.mjs --check
+      - run: node scripts/map.test.mjs
       - run: npm run vectors:check
       - run: npm test
       - run: npm run pack:standalone

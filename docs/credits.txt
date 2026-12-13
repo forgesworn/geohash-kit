@@ -3,4 +3,14 @@ https://www.naturalearthdata.com/about/terms-of-use/
 https://github.com/topojson/world-atlas
 Leaflet 1.9.4 — see leaflet/LICENSE
 Inter and JetBrains Mono — see fonts/Inter-OFL.txt and fonts/JetBrainsMono-OFL.txt
+
+Town names and coordinates from GeoNames cities15000 and GB and IE populated
+places. Retrieved 13 December 2026, sorted and abridged in cities.json.gz.
+https://download.geonames.org/export/dump/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
 Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Open Database Licence https://opendatacommons.org/licenses/odbl/1-0/
+Street tiles from our copy of the Protomaps 20261211 basemap https://protomaps.com/
+The local London extract is available alongside this file as london.json.gz under
+the same ODbL. Gzip-compressed JSON keyed by x/y at zoom 11 contains Base64
+vector tiles with the original roads and water layers. See scripts/london.mjs.

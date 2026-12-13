@@ -1,4 +1,5 @@
-import './globe.js'
+import { coastlines } from './globe.js'
+import { installMap, town } from './basemap.js'
 import { measure } from './bench.js'
 import { createGeoWasm } from './lib/wasm.js'
 import {
@@ -36,23 +37,15 @@ import {
 const map = L.map('map', {
   scrollWheelZoom: false,
   zoomControl: false,
+  minZoom: 1,
+  maxZoom: 20,
   preferCanvas: true,
   zoomAnimation: false,
 }).setView([51.5074, -0.1278], 12)
 L.control.zoom({ position: 'topright' }).addTo(map)
 window._map = map // Expose for demo video recording
 
-const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-  maxZoom: 20,
-  maxNativeZoom: 19,
-})
-new IntersectionObserver(([entry], observer) => {
-  if (entry.isIntersecting) {
-    if (document.querySelector('#street-layer').checked) streets.addTo(map)
-    observer.disconnect()
-  }
-}).observe(document.querySelector('#map'))
+const stopStreets = installMap(map, coastlines)
 
 // --- Layer groups (one per tab, swapped on tab switch) ---
 const layers = {
@@ -921,7 +914,7 @@ window.addEventListener('locate', (e) => {
   locate(...e.detail)
   $('playground').scrollIntoView()
 })
-document.querySelector('.lookup').onsubmit = (e) => {
+document.querySelector('.lookup').onsubmit = async (e) => {
   e.preventDefault()
   const text = $('search').value.trim().toLowerCase()
   try {
@@ -930,11 +923,19 @@ document.querySelector('.lookup').onsubmit = (e) => {
       locate(lat, lon, text.length)
     } else {
       const pair = text.split(/[\s,]+/)
-      if (pair.length !== 2 || pair.includes('')) throw Error()
-      locate(...pair.map(Number))
+      if (pair.length === 2 && !pair.includes('') && pair.every((n) => Number.isFinite(Number(n)))) {
+        locate(...pair.map(Number))
+        return
+      }
+      const match = await town(text)
+      if ($('search').value.trim().toLowerCase() !== text) return
+      if (!match) throw Error()
+      const [name, country, lat, lon] = match
+      locate(lat, lon)
+      $('notice').textContent = name + ', ' + country
     }
   } catch {
-    $('notice').textContent = 'Use a 1–9 character geohash or a pair such as 51.5, -0.12.'
+    $('notice').textContent = 'Try Bloomsbury, UK, a geohash or coordinates such as 51.5, -0.12.'
   }
 }
 for (const [i, btn] of [...document.querySelectorAll('[data-recipe]')].entries()) {
@@ -1030,10 +1031,6 @@ document.querySelector('.copy').onclick = async function () {
   }
 }
 
-$('street-layer').onchange = () => {
-  if ($('street-layer').checked) streets.addTo(map)
-  else map.removeLayer(streets)
-}
 function showPrecision(p) {
   if (activeTab !== 'explore') switchTab('explore')
   $('explore-precision').value = p
@@ -1137,6 +1134,7 @@ $('import-file').onchange = async (e) => {
     }
     if (!route && locations[0].equals(locations.at(-1))) locations.pop()
     if (!route && locations.length < 3) throw Error('Choose a polygon with at least three vertices.')
+    stopStreets()
     switchTab('cover')
     coverClear.click()
     map.fitBounds(locations, { padding: [28, 28], maxZoom: 17, animate: false })
@@ -1207,8 +1205,7 @@ $('benchmark').onclick = async () => {
 }
 const shared = new URLSearchParams(location.hash.slice(1))
 if (/^[0-9bcdefghjkmnpqrstuvwxyz]{1,5}$/.test(shared.get('cell') ?? '')) {
-  $('street-layer').checked = false
-  map.removeLayer(streets)
+  stopStreets()
   const h = shared.get('cell')
   const { lat, lon } = decode(h)
   locate(lat, lon, h.length)
