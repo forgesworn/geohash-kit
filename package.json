@@ -1,6 +1,6 @@
 {
   "name": "geohash-kit",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Modern TypeScript geohash toolkit — encode, decode, cover polygons, and build Nostr filters",
   "type": "module",
   "main": "./dist/index.js",
@@ -21,7 +21,25 @@
     "./nostr": {
       "types": "./dist/nostr.d.ts",
       "default": "./dist/nostr.js"
-    }
+    },
+    "./geodesy": {
+      "types": "./dist/geodesy.d.ts",
+      "default": "./dist/geodesy.js"
+    },
+    "./geometry": {
+      "types": "./dist/geometry.d.ts",
+      "default": "./dist/geometry.js"
+    },
+    "./sets": {
+      "types": "./dist/sets.d.ts",
+      "default": "./dist/sets.js"
+    },
+    "./wasm": {
+      "types": "./dist/wasm.d.ts",
+      "default": "./dist/wasm.js"
+    },
+    "./geo.wasm": "./docs/geo.wasm",
+    "./conformance": "./conformance/spatial.v1.json"
   },
   "scripts": {
     "build": "tsc",
@@ -31,7 +49,11 @@
     "bench": "vitest bench",
     "vectors:check": "node ./scripts/check-vectors.mjs",
     "demo": "node scripts/preview.mjs",
-    "build:demo": "npm run build && node scripts/build-demo.mjs"
+    "build:demo": "npm run build && node scripts/build-demo.mjs",
+    "check:ports": "node scripts/conformance.mjs",
+    "check:mobile": "sh scripts/mobile.sh",
+    "build:wasm": "cd rust && cargo rustc --lib --release --features ffi --target wasm32-unknown-unknown --crate-type cdylib && cp target/wasm32-unknown-unknown/release/forgesworn_geo.wasm ../docs/geo.wasm",
+    "pack:standalone": "node scripts/standalone.mjs"
   },
   "keywords": [
     "geohash",
@@ -83,7 +105,10 @@
     "dist",
     "LICENSE",
     "llms.txt",
-    "llms-full.txt"
+    "llms-full.txt",
+    "conformance",
+    "vectors",
+    "docs/geo.wasm"
   ],
   "funding": {
     "type": "lightning",

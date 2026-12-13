@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/forgesworn/geohash-kit/compare/v1.7.0...v1.8.0) (2026-12-13)
+
+- Fit relay filters to publisher precision, measure area and compute exact subscription changes.
+- Add exact union, intersection and subtraction for prefix covers.
+- Extract independent geometry and geodesy packages. Include a portable conformance pack, Rust core, optional WASM and mobile examples.
+- Explore precision, upload GeoJSON or GPX locally, share approximate areas and measure performance in the playground.
+
 # [1.7.0](https://github.com/forgesworn/geohash-kit/compare/v1.6.2...v1.7.0) (2026-12-13)
 
 - Add `coverRadius` and `createRadiusFilter` for budgeted spherical coverage. Keep one-ring filters available.

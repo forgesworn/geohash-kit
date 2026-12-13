@@ -33,7 +33,7 @@ export function parseGTags(tags: string[][]): Array<{ geohash: string; precision
 export function bestGeohash(tags: string[][]): string | undefined {
   const parsed = parseGTags(tags)
   if (parsed.length === 0) return undefined
-  return parsed.reduce((best, curr) => curr.precision > best.precision ? curr : best).geohash
+  return parsed.reduce((best, curr) => (curr.precision > best.precision ? curr : best)).geohash
 }
 
 // --- Ring expansion ---
@@ -67,11 +67,7 @@ export function expandRings(hash: string, rings = 1): string[][] {
 // --- Filter generation (subscribing) ---
 
 /** Generate a #g filter for Nostr REQ from coordinates and radius. */
-export function createGTagFilter(
-  lat: number,
-  lon: number,
-  radiusMetres: number,
-): { '#g': string[] } {
+export function createGTagFilter(lat: number, lon: number, radiusMetres: number): { '#g': string[] } {
   const precision = radiusToPrecision(radiusMetres)
   const hash = encode(lat, lon, precision)
 
@@ -103,6 +99,54 @@ export function nearbyFilter(
 }
 
 /** Cover a search radius for publishers using a full g-tag ladder. Filter excess hits locally. */
-export function createRadiusFilter(lat: number, lon: number, radiusMetres: number, options?: RadiusOptions): { '#g': string[] } {
+export function createRadiusFilter(
+  lat: number,
+  lon: number,
+  radiusMetres: number,
+  options?: RadiusOptions,
+): { '#g': string[] } {
   return { '#g': coverRadius(lat, lon, radiusMetres, options) }
+}
+
+import { cellArea } from './sets.js'
+import { EARTH_RADIUS_M } from './geodesy.js'
+
+/** Fit a filter to the shortest complete publisher ladder. Areas are square metres. */
+export function planRadiusFilter(
+  lat: number,
+  lon: number,
+  radiusMetres: number,
+  options: RadiusOptions & { publisherPrecision: number },
+) {
+  const { publisherPrecision, maxPrecision = 9 } = options
+  if (
+    !Number.isInteger(publisherPrecision) ||
+    publisherPrecision < 1 ||
+    publisherPrecision > 12 ||
+    !Number.isInteger(maxPrecision) ||
+    maxPrecision < 1 ||
+    maxPrecision > 12
+  )
+    throw new RangeError('Invalid publisher or filter precision')
+  const filter = createRadiusFilter(lat, lon, radiusMetres, {
+    ...options,
+    maxPrecision: Math.min(publisherPrecision, maxPrecision),
+  })
+  const circleArea =
+    4 * Math.PI * EARTH_RADIUS_M ** 2 * Math.sin(Math.min(Math.PI, radiusMetres / EARTH_RADIUS_M) / 2) ** 2
+  const coveredArea = filter['#g'].reduce((sum, h) => sum + cellArea(h), 0)
+  return { filter, circleArea, coveredArea, excessArea: Math.max(0, coveredArea - circleArea) }
+}
+
+/** Compare exact relay keys. Apply additions before removing old subscriptions. */
+export function updateSubscription(previous: readonly string[], next: readonly string[]) {
+  const before = new Set(previous),
+    after = new Set(next)
+  for (const set of [before, after])
+    for (const h of set)
+      if (!isValidGeohash(h) || h.length > 12) throw new RangeError('Invalid subscription tag')
+  return {
+    add: [...after].filter((h) => !before.has(h)).sort(),
+    remove: [...before].filter((h) => !after.has(h)).sort(),
+  }
 }

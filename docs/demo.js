@@ -1,9 +1,12 @@
 import './globe.js'
+import { measure } from './bench.js'
+import { createGeoWasm } from './lib/wasm.js'
 import {
   cellDimensions,
   classifyContainment,
-  createGeohashIndex,
-  createRadiusFilter,
+  cellArea,
+  planRadiusFilter,
+  updateSubscription,
   encode,
   decode,
   bounds,
@@ -46,7 +49,7 @@ const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 })
 new IntersectionObserver(([entry], observer) => {
   if (entry.isIntersecting) {
-    streets.addTo(map)
+    if (document.querySelector('#street-layer').checked) streets.addTo(map)
     observer.disconnect()
   }
 }).observe(document.querySelector('#map'))
@@ -79,7 +82,14 @@ let pipMarker = null
 const tabs = document.querySelectorAll('.tab')
 const panels = document.querySelectorAll('.panel-content')
 
+let precisionTimer
+function stopTour() {
+  clearInterval(precisionTimer)
+  precisionTimer = undefined
+  document.getElementById('play-precision').textContent = '▷ Play'
+}
 function switchTab(tab) {
+  if (tab !== 'explore') stopTour()
   activeTab = tab
   document.querySelector('#panel').scrollTop = 0
   tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.tab === tab)))
@@ -254,6 +264,8 @@ function renderExplore() {
 
   const hash = encode(lat, lon, precision)
   const decoded = decode(hash)
+  document.getElementById('privacy').value = precision
+  document.getElementById('precision-size').textContent = hash + ' · ' + formatArea(cellArea(hash))
   const adj = neighbours(hash)
   const cellRadius = precisionToRadius(precision)
 
@@ -292,7 +304,9 @@ function renderExplore() {
 
   // Draw cells
   layers.explore.clearLayers()
-  map.setView([lat, lon], PRECISION_ZOOM[precision])
+  if (precisionTimer && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    map.flyTo([lat, lon], PRECISION_ZOOM[precision], { duration: 0.7 })
+  else map.setView([lat, lon], PRECISION_ZOOM[precision])
   drawCell(layers.explore, hash, { color: '#6df7c3', fillOpacity: 0.35, weight: 2 })
   L.circleMarker([lat, lon], {
     radius: 5,
@@ -429,6 +443,7 @@ coverMerge.addEventListener('input', () => {
 })
 
 coverClear.addEventListener('click', () => {
+  $('import-status').textContent = ''
   coverPolygon = null
   coverVertices = []
   coverHashes = null
@@ -640,6 +655,19 @@ function renderCoverLayers() {
   // Clear all layers, then re-add only the user's polygon outline
   layers.cover.clearLayers()
   if (coverPolygonLayer) layers.cover.addLayer(coverPolygonLayer)
+  if (coverVertices.length <= 100)
+    coverVertices.forEach((v, i) => {
+      const marker = L.marker(v, {
+        icon: L.divIcon({ className: 'edit-node', iconSize: [12, 12] }),
+        draggable: true,
+        title: 'Move vertex ' + (i + 1),
+      }).addTo(layers.cover)
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng()
+        coverVertices[i] = pos
+        finishPolygon()
+      })
+    })
 
   // Draw coverage cells
   if (coverHashes) {
@@ -775,19 +803,42 @@ function renderNostr() {
 
 const $ = (id) => document.getElementById(id)
 let fullRadius = true
+let previousKeys
+function formatArea(m2) {
+  return m2 >= 1e6
+    ? (m2 / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 2 }) + ' km²'
+    : m2.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' m²'
+}
 
 function renderRadius() {
   const { lat, lng: lon } = exploreLatLng
+  const cell = encode(lat, lon, +$('privacy').value)
+  $('precision-size').textContent = cell + ' · ' + formatArea(cellArea(cell))
   const metres = +$('metres').value
   const maxCells = +$('budget').value
   $('budget').disabled = !fullRadius
   $('metres-out').textContent = formatDistance(metres)
   $('budget-out').textContent = fullRadius ? maxCells : '—'
-  const filter = fullRadius
-    ? createRadiusFilter(lat, lon, metres, { maxCells })
-    : createGTagFilter(lat, lon, metres)
+  const publisherPrecision = +$('publisher').value
+  $('publisher-out').textContent = publisherPrecision
+  $('adapt-filter').disabled = !fullRadius
+  const adapted = fullRadius && $('adapt-filter').checked
+  const plan = planRadiusFilter(lat, lon, metres, {
+    maxCells,
+    publisherPrecision: adapted ? publisherPrecision : 9,
+  })
+  const filter = fullRadius ? plan.filter : createGTagFilter(lat, lon, metres)
   const hashes = filter['#g']
-  const index = createGeohashIndex(hashes)
+  const keys = new Set(hashes)
+  const delta = updateSubscription(previousKeys ?? [], hashes)
+  $('delta').textContent =
+    'Relay update   +' + delta.add.length + ' add   −' + delta.remove.length + ' remove'
+  previousKeys = hashes
+  $('area-report').textContent = fullRadius
+    ? formatArea(plan.circleArea) + ' circle · ' + formatArea(plan.excessArea) + ' extra'
+    : 'A single ring can miss events inside the circle.'
+  $('useful').parentElement.hidden = !fullRadius
+  $('useful').style.width = Math.min(100, (100 * plan.circleArea) / plan.coveredArea) + '%'
   const layer = layers.radius
   layer.clearLayers()
   const circle = L.circle([lat, lon], {
@@ -816,7 +867,8 @@ function renderRadius() {
     const x =
       lon +
       Math.atan2(Math.sin(i * r) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(y)) / r
-    const hit = index.matches(encode(y / r, ((x + 540) % 360) - 180, 9))
+    const hash = encode(y / r, ((x + 540) % 360) - 180, publisherPrecision)
+    const hit = createGTagLadder(hash).some(([, tag]) => keys.has(tag))
     if (hit) hits++
     if (i % 4 === 0)
       L.circleMarker([y / r, x], {
@@ -840,13 +892,15 @@ function renderRadius() {
     lon.toFixed(6) +
     ', ' +
     metres +
-    (fullRadius ? ', { maxCells: ' + maxCells + ' }' : '') +
+    (fullRadius
+      ? ', { maxCells: ' + maxCells + ', maxPrecision: ' + (adapted ? publisherPrecision : 9) + ' }'
+      : '') +
     ')\n\n' +
     '// ' +
     JSON.stringify(filter)
 }
 
-for (const id of ['metres', 'budget']) $(id).oninput = renderRadius
+for (const id of ['metres', 'budget', 'publisher', 'adapt-filter']) $(id).oninput = renderRadius
 for (const id of ['ring', 'disc'])
   $(id).onclick = () => {
     fullRadius = id === 'disc'
@@ -975,4 +1029,199 @@ document.querySelector('.copy').onclick = async function () {
     window.getSelection().selectAllChildren(this)
   }
 }
-locate(51.5074, -0.1278)
+
+$('street-layer').onchange = () => {
+  if ($('street-layer').checked) streets.addTo(map)
+  else map.removeLayer(streets)
+}
+function showPrecision(p) {
+  if (activeTab !== 'explore') switchTab('explore')
+  $('explore-precision').value = p
+  setExploreMode('encode')
+}
+$('privacy').oninput = () => {
+  stopTour()
+  showPrecision($('privacy').value)
+}
+$('play-precision').onclick = () => {
+  if (precisionTimer) {
+    stopTour()
+    return
+  }
+  $('play-precision').textContent = 'Ⅱ Stop'
+  let p = 1
+  precisionTimer = setInterval(() => {
+    if (p >= 9) stopTour()
+    else showPrecision(++p)
+  }, 1250)
+  showPrecision(p)
+}
+$('share-cell').onclick = async () => {
+  // Never place the original coordinates in the URL.
+  const precision = Math.min(5, +$('privacy').value)
+  const h = encode(exploreLatLng.lat, exploreLatLng.lng, precision)
+  const url = new URL(location.href)
+  url.search = ''
+  url.hash = new URLSearchParams({
+    cell: h,
+    tool: activeTab === 'radius' ? 'radius' : 'explore',
+    metres: $('metres').value,
+    budget: $('budget').value,
+    p: $('publisher').value,
+    adapt: +$('adapt-filter').checked,
+    disc: +fullRadius,
+  })
+  try {
+    await navigator.clipboard.writeText(url.href)
+  } catch {
+    window.prompt('Copy area link', url.href)
+  }
+  $('share-status').textContent =
+    ' Shared area ' + h + ' · ' + formatArea(cellArea(h)) + '. The link uses the cell centre.'
+}
+$('undo').onclick = () => {
+  if (!coverVertices.length) return
+  const keep = coverVertices.slice(0, -1)
+  coverClear.click()
+  for (const point of keep) onCoverClick(point)
+}
+function download(name, object) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(object)], { type: 'application/geo+json' }))
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+$('save-cells').onclick = () => {
+  if (coverHashes) download('cells.geojson', geohashesToGeoJSON(coverHashes))
+}
+$('save-shape').onclick = () => {
+  if (coverPolygon) download('area.geojson', { type: 'Polygon', coordinates: [coverPolygon] })
+}
+$('import-file').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    if (file.size > 1024 * 1024) throw Error('Choose a file up to 1 MB.')
+    const raw = await file.text()
+    let points,
+      route = false
+    if (/\.gpx$/i.test(file.name)) {
+      if (/<!DOCTYPE/i.test(raw)) throw Error('Use plain GPX without a doctype.')
+      const xml = new DOMParser().parseFromString(raw, 'application/xml')
+      const track = xml.querySelector('trkseg,rte')
+      if (xml.querySelector('parsererror') || !track || xml.querySelectorAll('trkseg,rte').length !== 1)
+        throw Error('Choose one GPX track segment or route.')
+      points = [...track.querySelectorAll('trkpt,rtept')].map((el) =>
+        ['lon', 'lat'].map((k) => (el.getAttribute(k)?.trim() ? Number(el.getAttribute(k)) : NaN)),
+      )
+      route = true
+    } else {
+      let data = JSON.parse(raw)
+      if (data.type === 'FeatureCollection' && data.features.length === 1) data = data.features[0]
+      if (data.type === 'Feature') data = data.geometry
+      if (data.type === 'LineString') {
+        points = data.coordinates
+        route = true
+      } else if (data.type === 'Polygon' && data.coordinates.length === 1) points = data.coordinates[0]
+      else throw Error('Choose one simple GeoJSON polygon or line.')
+    }
+    if (!Array.isArray(points) || points.length < (route ? 2 : 3) || points.length > 2000)
+      throw Error('Use up to 2,000 vertices and at least two track points or three polygon vertices.')
+    const locations = []
+    for (const [x, y] of points) {
+      encode(y, x)
+      const lon = locations.length ? x + 360 * Math.round((locations.at(-1).lng - x) / 360) : x
+      locations.push(L.latLng(y, lon))
+    }
+    if (!route && locations[0].equals(locations.at(-1))) locations.pop()
+    if (!route && locations.length < 3) throw Error('Choose a polygon with at least three vertices.')
+    switchTab('cover')
+    coverClear.click()
+    map.fitBounds(locations, { padding: [28, 28], maxZoom: 17, animate: false })
+    if (route) {
+      cancelDrawing()
+      const p = +$('privacy').value
+      const keys = [...new Set(points.map(([x, y]) => encode(y, x, p)))]
+      for (const h of keys) drawCell(layers.cover, h)
+      L.polyline(locations, { color: '#6df7c3', weight: 3 }).addTo(layers.cover)
+      $('import-status').textContent =
+        points.length +
+        ' route samples in ' +
+        keys.length +
+        ' cells at precision ' +
+        p +
+        '. Only recorded points are counted. '
+      const save = document.createElement('button')
+      save.className = 'btn btn-clear'
+      save.textContent = 'Save sample cells ↓'
+      save.onclick = () => download('samples.geojson', geohashesToGeoJSON(keys))
+      $('import-status').append(save)
+    } else {
+      coverVertices = locations
+      finishPolygon()
+      $('import-status').textContent =
+        'Loaded ' +
+        locations.length +
+        ' vertices.' +
+        (locations.length <= 100 ? ' Drag a vertex to edit.' : '')
+    }
+  } catch (err) {
+    $('import-status').textContent = err.message
+  }
+}
+$('benchmark').onclick = async () => {
+  const button = $('benchmark')
+  button.disabled = true
+  const status = $('speed-status')
+  try {
+    status.textContent = 'Loading the local WASM module…'
+    const wasm = await createGeoWasm(await (await fetch('./geo.wasm')).arrayBuffer())
+    const times = [[], []]
+    const fns = [distanceFromCoords, wasm.distance]
+    let sum
+    for (let i = 0; i < 8; i++) {
+      status.textContent = i ? 'Run ' + i + ' of 7' : 'Warming up…'
+      for (const j of [i % 2, 1 - (i % 2)]) {
+        await new Promise(requestAnimationFrame)
+        const [elapsed, result] = measure(fns[j])
+        sum ??= result
+        if (!Number.isFinite(result) || Math.abs(sum - result) > 0.01)
+          throw Error('Distance checksums differ.')
+        if (i) times[j].push(elapsed)
+      }
+    }
+    const medians = times.map((t) => t.sort((a, b) => a - b)[3])
+    ;['ts', 'wasm'].forEach((key, i) => {
+      $(key + '-time').textContent = medians[i].toFixed(2) + ' ms'
+      $(key + '-bar').style.width = (medians[i] / Math.max(0.001, ...medians)) * 100 + '%'
+    })
+    status.textContent = 'Median time · matching distance totals · lower is faster'
+    button.textContent = 'Run again ↻'
+  } catch (err) {
+    status.textContent = err.message
+  } finally {
+    button.disabled = false
+  }
+}
+const shared = new URLSearchParams(location.hash.slice(1))
+if (/^[0-9bcdefghjkmnpqrstuvwxyz]{1,5}$/.test(shared.get('cell') ?? '')) {
+  $('street-layer').checked = false
+  map.removeLayer(streets)
+  const h = shared.get('cell')
+  const { lat, lon } = decode(h)
+  locate(lat, lon, h.length)
+  if (shared.get('tool') === 'radius') {
+    for (const [key, id] of [
+      ['metres', 'metres'],
+      ['budget', 'budget'],
+      ['p', 'publisher'],
+    ])
+      if (shared.has(key)) $(id).value = shared.get(key)
+    $('adapt-filter').checked = shared.get('adapt') !== '0'
+    switchTab('radius')
+    $(shared.get('disc') === '0' ? 'ring' : 'disc').click()
+  }
+  $('playground').scrollIntoView()
+} else locate(51.5074, -0.1278)
