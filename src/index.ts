@@ -52,3 +52,5 @@ export {
 } from './nostr.js'
 
 export { coverRadius, type RadiusOptions } from './radius.js'
+export { planRadiusFilter, updateSubscription } from './nostr.js'
+export { unionCells, intersectCells, subtractCells, cellArea } from './sets.js'

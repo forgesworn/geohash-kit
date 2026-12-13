@@ -805,3 +805,175 @@ footer .brand {
 .copy-code:has(+ .code-block:empty) {
   display: none;
 }
+.precision-strip,
+.import-row,
+.speed,
+.gauge > div:not(.rail) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+.precision-strip {
+  border: 1px solid #28483d;
+  background: linear-gradient(112deg, #10261f, #0c1a18);
+  padding: 14px 20px;
+  border-radius: 14px;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.precision-strip input {
+  max-width: none;
+}
+.precision-strip output {
+  font-size: 13px;
+  min-width: 200px;
+}
+.precision-strip button,
+#share-status {
+  color: var(--green);
+  font-size: 13px;
+}
+.precision-strip button {
+  white-space: nowrap;
+}
+.spark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 11px #6df7c388;
+  margin-right: 6px;
+}
+.match {
+  font-size: 13px;
+}
+input[type='checkbox'] {
+  accent-color: var(--green);
+}
+.analytics {
+  font: 12px/1.7 var(--mono);
+  color: #dbf7ed;
+}
+.proportion,
+.rail {
+  background: #f1b77988;
+  border-radius: 20px;
+  overflow: hidden;
+  height: 8px;
+  margin: 12px 0;
+}
+.proportion div,
+.rail b {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.3s;
+}
+.edit-node {
+  border: 2px solid white;
+  background: #114238;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #000;
+}
+.import-row {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.import-row label {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+}
+.import-row input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.import-row label:focus-within {
+  outline: 2px solid var(--green);
+}
+#import-status {
+  color: var(--muted);
+  font-size: 13px;
+}
+.speed {
+  gap: 8%;
+  padding: clamp(22px, 4vw, 60px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin-top: 65px;
+  background: radial-gradient(ellipse at top left, #113228, #0b1715 80%);
+}
+.speed > div {
+  flex: 1;
+  min-width: 0;
+}
+.speed h2 {
+  margin: 16px 0;
+}
+.speed p {
+  color: var(--muted);
+  font-size: 14px;
+  max-width: 450px;
+}
+.speed .primary {
+  margin-top: 12px;
+}
+.speed .primary:disabled {
+  opacity: 0.6;
+}
+.rail {
+  height: 12px;
+  background: #233831;
+  margin: 10px 0 24px;
+}
+.rail b {
+  width: 3%;
+}
+#wasm-bar {
+  background: #d6b6ff;
+}
+.gauge output {
+  color: var(--green);
+  font-size: 17px;
+}
+#wasm-time {
+  color: #d6b6ff;
+}
+#speed-status {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+@media (max-width: 825px) {
+  .precision-strip {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px;
+  }
+  .precision-strip input {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .precision-strip output {
+    order: 4;
+    min-width: 0;
+  }
+  #share-cell {
+    order: 5;
+  }
+  .speed {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail b,
+  .proportion div {
+    transition: none;
+  }
+}

@@ -108,6 +108,36 @@ precision publishers include in their complete tag ladders. Relays match exact t
 The existing `createGTagFilter` still selects just one neighbour ring, which can miss
 events in the requested radius.
 
+## Publisher-aware searches
+
+```ts
+import { planRadiusFilter, updateSubscription } from 'geohash-kit'
+
+const search = planRadiusFilter(51.5074, -0.1278, 500, { publisherPrecision: 6 })
+const delta = updateSubscription([], search.filter['#g'])
+// Seven exact keys. Subscribe to delta.add before retiring delta.remove.
+```
+
+Use the shortest complete tag ladder you expect. The plan caps maxPrecision at that length and reports circleArea, coveredArea and excessArea in square metres. A lower cap can retrieve many more irrelevant events. Area alone cannot predict how many. Check exact coordinates locally whenever available. The playground's 360 simulated events lie at 90% of the radius.
+
+Use `cellArea(hash)`, `unionCells(a,b)`, `intersectCells(a,b)` and `subtractCells(a,b)` for spatial regions. Covers contain 1–12 character hashes. Set operations work on prefixes and compact full sibling groups. Relay subscriptions compare exact strings.
+
+## Standalone libraries
+
+| Import | Use |
+| --- | --- |
+| `geohash-kit/geodesy` | distanceFromCoords, initialBearing, midpointFromCoords, project, unproject, getDestinationPoint, circleToPolygon, unwrapLongitude |
+| `geohash-kit/geometry` | pointInPolygon, convexHull, containsPoint, interiorPoint, polygonArea, intersectPolygonsAll, splitAtDateline |
+| `geohash-kit/sets` | Area and exact prefix sets |
+| `geohash-kit/wasm` | Pass your own bytes to createGeoWasm, available from `geohash-kit/geo.wasm` |
+| `geohash-kit/conformance` | Versioned JSON fixtures |
+
+For independent projects, download the @forgesworn/geodesy-kit, @forgesworn/geometry-kit and @forgesworn/geo-conformance tarballs from the [GitHub release](https://github.com/forgesworn/geohash-kit/releases/tag/v1.8.0). Install the chosen file with npm and import its scoped name. Run `npm run build && npm run pack:standalone` to reproduce them in artifacts/. These archives have no runtime dependencies.
+
+Geodesy positions and planar vertices are [longitude, latitude]. Functions accepting four scalar coordinates use latitude first. Projection is local, in metres. Unwrap longitudes around one reference meridian before planar operations and split the resulting local polygons before querying a remote service. Polygon area uses a local flat projection. Cell area uses the sphere.
+
+See [shared conformance and native builds](https://github.com/forgesworn/geohash-kit/blob/main/conformance/README.md). The [playground](https://forgesworn.github.io/geohash-kit/) reads simple polygons, single lines or single GPX track segments up to 1 MB and 2,000 vertices. GPX counts sample points only. Street tiles are optional. Anyone with a shared link can recover its approximate cell.
+
 ## For Nostr Developers
 
 Nostr relays match `#g` tags by exact equality — there's no prefix matching. An event tagged `["g", "gcpvjb"]` won't match filter `{"#g": ["gcpvj"]}`. The workaround is a **tag ladder**: publish every precision prefix, subscribe at the right precision with neighbour expansion.

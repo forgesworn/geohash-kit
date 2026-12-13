@@ -9,3 +9,5 @@ docs/plans/
 
 # Local AI agent settings
 .claude/
+/rust/target/
+/artifacts/

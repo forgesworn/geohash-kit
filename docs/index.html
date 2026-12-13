@@ -30,7 +30,7 @@
     <header class="wrap">
       <a href="#" class="brand"><img width="35" height="35" src="mark.svg" alt="" />geohash-kit</a>
       <nav>
-        <a href="#playground">Playground</a><a href="#recipes">Recipes</a
+        <a href="#playground">Playground</a><a href="#bench">Speed test</a
         ><a href="https://github.com/forgesworn/geohash-kit#api-reference">Docs ↗</a>
       </nav>
       <a class="github" href="https://github.com/forgesworn/geohash-kit"
@@ -44,7 +44,7 @@
     <main>
       <section class="hero wrap" aria-label="Explore a geohash globe">
         <div class="intro">
-          <div class="eyebrow"><i></i> TypeScript library <b>/</b> Zero dependencies</div>
+          <div class="eyebrow"><i></i> TypeScript · Rust · WASM <b>/</b> Zero dependencies</div>
           <h1>The world,<br /><em>cell by cell.</em></h1>
           <p>
             Turn coordinates into short codes, cover any shape with a grid and discover nearby Nostr events.
@@ -78,6 +78,13 @@
             <button class="tab" data-tab="radius">Radius</button>
             <button class="tab" data-tab="nostr">Nostr</button>
           </div>
+        </div>
+        <div class="precision-strip">
+          <div><span class="spark"></span> Location privacy</div>
+          <button id="play-precision" aria-label="Play precision changes">▷ Play</button>
+          <input id="privacy" aria-label="Geohash precision" type="range" min="1" max="9" value="5" />
+          <output id="precision-size"></output>
+          <button id="share-cell">Share area ↗</button>
         </div>
         <div class="workspace">
           <div class="cartography">
@@ -115,11 +122,25 @@
                   id="budget-out"
                 ></output>
               </div>
+              <div class="field">
+                <label for="publisher">Published characters</label
+                ><input id="publisher" type="range" min="1" max="9" value="6" /><output id="publisher-out"
+                  >6</output
+                >
+              </div>
+              <label class="match"
+                ><input type="checkbox" checked id="adapt-filter" /> Match the publisher’s precision</label
+              >
               <div id="comparison" class="mono"></div>
               <p class="hint">
                 Hits at 90% of the radius, one sample per degree of bearing. A green dot means the event’s tag
                 ladder matches the filter.
               </p>
+              <div class="analytics">
+                <div class="proportion"><div id="useful"></div></div>
+                <div id="area-report"></div>
+                <div id="delta"></div>
+              </div>
               <pre id="radius-code" class="code-block"></pre>
             </div>
             <!-- Explore panel -->
@@ -212,6 +233,13 @@
               <p class="hint">
                 Tap the map to add vertices, then finish the shape. Tap again to test a location.
               </p>
+              <div class="import-row">
+                <label class="btn btn-clear"
+                  >Import GeoJSON / GPX<input id="import-file" type="file" accept=".geojson,.json,.gpx"
+                /></label>
+                <button id="undo" class="btn btn-clear">Undo vertex</button>
+              </div>
+              <p id="import-status" role="status"></p>
               <div id="cover-drawing" class="hidden">
                 <span class="mono" id="cover-vertex-count"></span>
                 <button id="cover-finish" class="btn btn-finish">Finish polygon</button>
@@ -252,6 +280,8 @@
                     <button class="btn btn-sm" id="cover-toggle-geojson">GeoJSON</button>
                   </div>
                 </div>
+                <button id="save-cells" class="btn btn-clear">Download cells ↓</button>
+                <button id="save-shape" class="btn btn-clear">Save shape ↓</button>
                 <div id="cover-geojson-wrap" class="hidden">
                   <div class="code-block code-block-scroll" id="cover-geojson"></div>
                 </div>
@@ -313,7 +343,29 @@
             </div>
           </aside>
         </div>
-        <div class="map-note">Map tiles load from OpenStreetMap. Calculations run in this browser.</div>
+        <div class="map-note">
+          <label><input id="street-layer" type="checkbox" checked /> OpenStreetMap tiles</label> · Turn off
+          before exploring a private area. Calculations run locally.
+          <output id="share-status" role="status"></output>
+        </div>
+      </section>
+      <section class="wrap speed" id="bench">
+        <div>
+          <div class="eyebrow"><i></i> On this device</div>
+          <h2>How fast is a distance?</h2>
+          <p>
+            Compare 200,000 great-circle calculations in TypeScript and Rust compiled to WebAssembly. Seven
+            timed runs each, after a warm-up.
+          </p>
+          <button id="benchmark" class="primary">Run speed test →</button>
+        </div>
+        <div class="gauge">
+          <div><strong>TypeScript</strong><output id="ts-time">— ms</output></div>
+          <div class="rail"><b id="ts-bar"></b></div>
+          <div><strong>Rust / WASM</strong><output id="wasm-time">— ms</output></div>
+          <div class="rail"><b id="wasm-bar"></b></div>
+          <p id="speed-status" role="status">Lower is faster. Times include calls from JavaScript.</p>
+        </div>
       </section>
       <section id="recipes" class="wrap">
         <div class="toolbar">

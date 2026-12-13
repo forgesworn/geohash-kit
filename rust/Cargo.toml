@@ -1,0 +1,18 @@
+[package]
+name = "forgesworn-geo"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Allocation-free geohash, geodesy and offline journey primitives"
+repository = "https://github.com/forgesworn/geohash-kit"
+
+[features]
+default = ["std"]
+std = []
+ffi = ["std"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
