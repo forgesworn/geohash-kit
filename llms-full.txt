@@ -8,6 +8,15 @@ Repository: https://github.com/forgesworn/geohash-kit
 Interactive demo: https://forgesworn.github.io/geohash-kit/
 Licence: MIT
 
+## Radius searches and uncertainty
+
+- core.cellDimensions(hash) returns widthMetres at centre latitude, heightMetres and radiusMetres to the farthest corner.
+- core.createGeohashIndex(hashes).matches(hash) uses a snapshot for repeated bidirectional prefix checks.
+- coverage.coverRadius(lat, lon, metres, options?) covers a spherical disc including the poles and dateline. Defaults are mode 'cover', maxCells 32, minPrecision 1 and maxPrecision 9. Allowed precision is 1–12. Impossible budgets throw RangeError. Filter excess results locally.
+- nostr.createRadiusFilter(lat, lon, metres, options?) returns { '#g': coverRadius(...) }. Publishers need a complete tag ladder up to the selected maxPrecision.
+- coverage.classifyContainment(hash, polygon, options?) returns 'inside', 'outside' or 'uncertain' for the whole cell. It shares the antimeridian option with polygonToGeohashes and geohashesToConvexHull. Set it to 'wrap' for short dateline crossings, default 'reject'.
+- Polygon interiors compact at the first permitted precision. All components share one budget after sibling merges.
+
 ## Install
 
 ```
@@ -40,11 +49,14 @@ interface GeohashBounds {
 
 type Direction = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 
-interface CoverageOptions {
+interface RegionOptions { antimeridian?: 'reject' | 'wrap' }
+interface RadiusOptions { mode?: 'cover', maxCells?: number, minPrecision?: number, maxPrecision?: number }
+type Containment = 'inside' | 'outside' | 'uncertain'
+interface CoverageOptions extends RegionOptions {
   minPrecision?: number    // default 1: coarsest precision used when subdividing (rounded, clamped to 1-9)
   maxPrecision?: number    // default 9: finest precision, used along edges (rounded, clamped to 1-9, never below minPrecision)
   maxCells?: number        // default 500: result size limit; maxPrecision steps down until it fits, RangeError if even minPrecision does not
-  mergeThreshold?: number  // default 1.0, clamped to 0-1: 1.0 emits interior cells at maxPrecision and merges only full 32-sibling sets; 0.0 emits them as coarse as minPrecision and merges sets of 24 or more
+  mergeThreshold?: number  // default 1.0, clamped to 0-1: 1.0 merges 32 siblings, 0.0 merges sets of 24 or more
 }
 
 interface GeohashGeoJSON {
@@ -314,7 +326,7 @@ const geojson = geohashesToGeoJSON(['gcpvj', 'gcpvm'])
 Reconstruct a convex polygon from a geohash set (Andrew's monotone chain).
 
 ```typescript
-geohashesToConvexHull(hashes: string[]): [number, number][]
+geohashesToConvexHull(hashes: string[], options?: RegionOptions): [number, number][]
 
 const hull = geohashesToConvexHull(['gcpvj', 'gcpvm', 'gcpvn'])
 // [[lon, lat], [lon, lat], ...] — convex hull vertices
@@ -393,7 +405,7 @@ createGTagLadder('gcpvj', 3)
 ### createGTagFilter(lat, lon, radiusMetres)
 
 Generate a #g filter for Nostr REQ from coordinates and radius.
-Encodes location, selects precision with `radiusToPrecision(radiusMetres)`, then adds one ring of neighbours (the ring count is fixed at 1, so up to 9 hashes). This approximates the radius and does not guarantee to cover all of it; use `nearbyFilter` with more rings for wider coverage.
+Encodes location, selects precision with `radiusToPrecision(radiusMetres)`, then adds one ring of neighbours (the ring count is fixed at 1, so up to 9 hashes). This approximates the radius and does not guarantee to cover all of it; use `createRadiusFilter` to cover the full disc.
 
 ```typescript
 createGTagFilter(lat: number, lon: number, radiusMetres: number): { '#g': string[] }

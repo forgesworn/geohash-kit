@@ -1,6 +1,7 @@
 // geohash-kit/nostr — Nostr g-tag utilities
 
 import { encode, neighbours, radiusToPrecision } from './core.js'
+import { coverRadius, type RadiusOptions } from './radius.js'
 import { isValidGeohash, validateGeohash } from './base32.js'
 
 // --- Publishing (event tags) ---
@@ -99,4 +100,9 @@ export function nearbyFilter(
   const rings = expandRings(hash, ringCount)
   const allHashes = rings.flat()
   return { '#g': [...new Set(allHashes)] }
+}
+
+/** Cover a search radius for publishers using a full g-tag ladder. Filter excess hits locally. */
+export function createRadiusFilter(lat: number, lon: number, radiusMetres: number, options?: RadiusOptions): { '#g': string[] } {
+  return { '#g': coverRadius(lat, lon, radiusMetres, options) }
 }

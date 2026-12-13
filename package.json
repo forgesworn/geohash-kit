@@ -29,7 +29,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench",
-    "vectors:check": "node ./scripts/check-vectors.mjs"
+    "vectors:check": "node ./scripts/check-vectors.mjs",
+    "demo": "node scripts/preview.mjs",
+    "build:demo": "npm run build && node scripts/build-demo.mjs"
   },
   "keywords": [
     "geohash",

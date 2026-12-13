@@ -130,7 +130,7 @@ export function neighbour(hash: string, direction: Direction): string {
   if (newLon < -180) newLon += 360
 
   // Clamp latitude at poles (no wrapping)
-  newLat = Math.max(-89.99999, Math.min(89.99999, newLat))
+  newLat = Math.max(-90, Math.min(90, newLat))
 
   return encode(newLat, newLon, hash.length)
 }
@@ -164,7 +164,7 @@ export function distanceFromCoords(lat1: number, lon1: number, lat2: number, lon
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
-  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return EARTH_RADIUS_M * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)))
 }
 
 /** Haversine distance in metres between centres of two geohash cells. */
@@ -281,4 +281,44 @@ export function precisionToRadius(precision: number): number {
   if (!Number.isFinite(precision)) throw new RangeError(`Invalid precision: ${precision}`)
   const p = Math.max(1, Math.min(9, Math.round(precision)))
   return PRECISION_RADIUS_M[p]
+}
+
+/** Width at the centre latitude, height and greatest centre-to-corner distance on a sphere. */
+export function cellDimensions(hash: string): {
+  widthMetres: number; heightMetres: number; radiusMetres: number
+} {
+  const { lat, lon, error } = decode(hash)
+  const radians = Math.PI / 180
+  return {
+    widthMetres: 2 * error.lon * radians * EARTH_RADIUS_M * Math.cos(lat * radians),
+    heightMetres: 2 * error.lat * radians * EARTH_RADIUS_M,
+    radiusMetres: Math.max(
+      distanceFromCoords(lat, lon, lat - error.lat, lon + error.lon),
+      distanceFromCoords(lat, lon, lat + error.lat, lon + error.lon),
+    ),
+  }
+}
+
+/** Build a reusable, immutable snapshot with the same bidirectional prefix semantics as matchesAny. */
+export function createGeohashIndex(candidates: readonly string[]): { matches(hash: string): boolean } {
+  const sorted = [...new Set(candidates)].sort()
+  for (const hash of sorted) validateGeohash(hash)
+  // Drop descendants so the preceding value is the only possible ancestor.
+  const keys: string[] = []
+  for (const h of sorted) {
+    if (!keys.length || !h.startsWith(keys[keys.length - 1])) keys.push(h)
+  }
+  return {
+    matches(hash) {
+      validateGeohash(hash)
+      let low = 0, high = keys.length
+      while (low < high) {
+        const mid = Math.floor((low + high) / 2)
+        if (keys[mid] < hash) low = mid + 1
+        else high = mid
+      }
+      return (low < keys.length && keys[low].startsWith(hash)) ||
+        (low > 0 && hash.startsWith(keys[low - 1]))
+    },
+  }
 }
