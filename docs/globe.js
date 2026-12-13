@@ -30,8 +30,11 @@ let angle = 0,
 const land = []
 
 // Sample the coastline mask once. Each point stays on the sphere while the view rotates.
+export const coastlines = fetch('./land.json')
+  .then((response) => response.json())
+  .catch(() => [])
 async function loadLand() {
-  const rings = await (await fetch('./land.json')).json()
+  const rings = await coastlines
   const mask = document.createElement('canvas')
   mask.width = 1440
   mask.height = 720

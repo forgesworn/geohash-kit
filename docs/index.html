@@ -2,6 +2,11 @@
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://dl.forgesworn.dev/rendezvous/tiles/islands/; base-uri 'none'; object-src 'none'; form-action 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#07100f" />
     <title>geohash-kit · Interactive geohash playground</title>
@@ -15,7 +20,7 @@
       property="og:description"
       content="Explore geohashes, draw service areas and compare radius filters in a live playground."
     />
-    <meta property="og:image" content="https://forgesworn.github.io/geohash-kit/preview.jpg" />
+    <meta property="og:image" content="https://dl.forgesworn.dev/geohash/preview.jpg" />
     <meta
       property="og:image:alt"
       content="An interactive dotted globe with a grid of geohashes over London"
@@ -92,12 +97,26 @@
             <form class="lookup">
               <input
                 id="search"
-                placeholder="Geohash or lat, lon"
-                aria-label="Geohash or latitude, longitude"
+                placeholder="Town, hash or coords"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Town, geohash or latitude, longitude"
                 required
               /><button aria-label="Find location">↵</button>
             </form>
             <div id="notice" role="status"></div>
+            <div class="map-controls">
+              <button
+                type="button"
+                id="street-layer"
+                aria-pressed="false"
+                aria-controls="map"
+                aria-describedby="map-status"
+              >
+                Streets
+              </button>
+              <span id="map-status" role="status">Local map</span>
+            </div>
           </div>
           <aside id="panel">
             <div class="panel-content hidden" data-panel="radius">
@@ -344,8 +363,9 @@
           </aside>
         </div>
         <div class="map-note">
-          <label><input id="street-layer" type="checkbox" checked /> OpenStreetMap tiles</label> · Turn off
-          before exploring a private area. Calculations run locally.
+          Towns, coordinates and geohashes are matched on your device. Add a country code to a town, for
+          example Bloomsbury, UK. Choose Streets for more detail in Britain and Ireland.
+          <a href="https://dl.forgesworn.dev/geohash/#playground">Open on ForgeSworn ↗</a>
           <output id="share-status" role="status"></output>
         </div>
       </section>
@@ -393,9 +413,24 @@
     <footer class="wrap">
       <a href="#" class="brand"><img width="26" height="26" src="mark.svg" alt="" />geohash-kit</a
       ><span>© 2026 The Crypto Donkey</span><a href="https://www.npmjs.com/package/geohash-kit">npm ↗</a
-      ><a href="https://forgesworn.github.io/rendezvous-kit/">rendezvous-kit ↗</a
+      ><a href="https://dl.forgesworn.dev/rendezvous/#planner">rendezvous-kit ↗</a
       ><a href="credits.txt">Credits</a>
     </footer>
+    <dialog id="street-consent" aria-labelledby="street-title">
+      <h2 id="street-title">Show street detail?</h2>
+      <p>
+        ForgeSworn’s server on Hetzner (dl.forgesworn.dev) will receive your IP address and the map tiles you
+        view in Britain and Ireland.
+      </p>
+      <p>
+        Moving the map or searching can reveal a location. Your search text stays on this device. Switch
+        Streets off to stop requests.
+      </p>
+      <form method="dialog">
+        <button class="btn" value="no" autofocus>Stay local</button>
+        <button class="btn active" value="yes">Show streets</button>
+      </form>
+    </dialog>
     <script src="leaflet/leaflet.js"></script>
     <script type="module" src="demo.js"></script>
   </body>

@@ -415,8 +415,77 @@ h2 {
   border-radius: 8px;
   overflow: hidden;
 }
-#map .leaflet-tile-pane {
-  filter: invert(1) grayscale(1) contrast(0.77) brightness(0.84) sepia(0.44) hue-rotate(116deg);
+#map .town span {
+  position: absolute;
+  transform: translate(-50%, 8px);
+  text-align: center;
+  width: max-content;
+  color: #d6e5df;
+  font:
+    550 12px/1.25 Inter,
+    sans-serif;
+  text-shadow:
+    0 1px 3px #061410,
+    0 -1px 3px #061410;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-controls {
+  position: absolute;
+  isolation: isolate;
+  bottom: 25px;
+  left: 14px;
+  z-index: 500;
+  background: #07100ff0;
+  border: 1px solid #38524b;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  padding: 3px 11px 3px 3px;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#street-layer {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 7px;
+  color: var(--green);
+  background: #193a30;
+}
+#street-layer[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--dark);
+}
+#street-consent {
+  background: #0d1a18;
+  border: 1px solid var(--line);
+  color: #f4fff9;
+  padding: 24px;
+  width: min(420px, 92vw);
+  border-radius: 18px;
+}
+#street-consent h2 {
+  font-size: 24px;
+  margin: 0;
+}
+#street-consent p {
+  font-size: 15px;
+  color: #c6d7d1;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#street-consent form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#street-consent::backdrop {
+  background: #020907b0;
 }
 #panel {
   height: 570px;

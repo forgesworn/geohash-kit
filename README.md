@@ -274,9 +274,28 @@ The lower-level `pointInPolygon` still operates on ordinary planar coordinates.
 ## Running the playground
 
 Run `npm run demo` with Node.js 18 or newer and open http://127.0.0.1:48161/.
-The site serves its library modules, fonts and globe locally. The map loads street tiles
-from OpenStreetMap. After source changes run `npm ci` and `npm run build:demo`.
-CI checks that `docs/lib` matches the compiled modules.
+The [ForgeSworn playground](https://dl.forgesworn.dev/geohash/#playground) and
+[GitHub Pages mirror](https://forgesworn.github.io/geohash-kit/#playground) serve the same
+static files, including the globe, a London overview and a town index. The hosting
+server receives those requests. Map movements and searches need no further requests
+by default. Geohashes take priority, so add a country code for an exact town lookup
+such as `Bloomsbury, UK`.
+
+Choose **Streets** and confirm **Show streets** to load street detail in Britain and
+Ireland. While enabled, the map sends tile coordinates to `dl.forgesworn.dev` on
+Hetzner. The server sees your IP address and the area in view. Search text stays
+on your device. There is no fallback to another tile service. Turn Streets off to
+stop requests. Importing a file or reloading also turns the layer off. The local
+preview supports the static map. Use the hosted sites to test live street tiles.
+
+After source changes run `npm ci` and `npm run build:demo`. CI checks that `docs/lib`
+matches the compiled modules. To refresh the map data, copy the
+[Rendezvous town index](https://dl.forgesworn.dev/rendezvous/map/cities.json.gz)
+to `docs/cities.json.gz` and run `node scripts/london.mjs` for the fixed London
+extract. Update [data credits](docs/credits.txt) and run `node scripts/map.test.mjs`.
+The Caddy route in `scripts/geohash.caddy` serves a copy of `docs/` under `/geohash/`.
+Run `SITE_URL=https://dl.forgesworn.dev/geohash/ node scripts/verify-pages.mjs` to
+check the deployed files against the checkout.
 
 ## Comparison
 

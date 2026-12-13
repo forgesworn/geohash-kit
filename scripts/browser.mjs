@@ -20,22 +20,62 @@ try {
       reducedMotion: 'reduce',
       permissions: ['clipboard-read', 'clipboard-write'],
     })
-    page.setDefaultTimeout(10000)
+    page.setDefaultTimeout(30000)
     const errors = []
+    const site = process.env.SITE_URL || 'http://127.0.0.1:48161/'
     const offsite = []
+    const tiles = []
+    let approved = false
     page.on('pageerror', (e) => errors.push(e.message))
-    await page.route('https://tile.openstreetmap.org/**', (route) => {
-      offsite.push(route.request().url())
-      return route.fulfill({ status: 204 })
+    await page.route('**/*', (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.href.startsWith(site)) return route.continue()
+      if (
+        approved &&
+        /^https:\/\/dl\.forgesworn\.dev\/rendezvous\/tiles\/islands\/\d+\/\d+\/\d+\.mvt$/.test(url.href)
+      ) {
+        tiles.push(request)
+        return route.fulfill({ status: 503 })
+      }
+      offsite.push(url.origin)
+      return route.abort()
     })
-    await page.goto(process.env.SITE_URL || 'http://127.0.0.1:48161/')
+    await page.goto(site)
     const el = (s) => page.locator(s)
     const slider = async (id, value) =>
       el('#' + id).evaluate((e, v) => {
         e.value = v
         e.dispatchEvent(new Event('input'))
       }, value)
-    await el('#street-layer').uncheck()
+    await el('#map').scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    assert.deepEqual(offsite, [], 'The initial map must not contact another host')
+    const streets = el('#street-layer')
+    assert.equal(await streets.getAttribute('aria-pressed'), 'false')
+    await el('.london-map.leaflet-tile-loaded').first().waitFor({ state: 'attached' })
+    await streets.click()
+    await el('#street-consent [value=no]').click()
+    await streets.click()
+    await el('#street-consent [value=yes]').waitFor()
+    assert.deepEqual(offsite, [])
+    approved = true
+    await el('#street-consent [value=yes]').click()
+    await el('#map-status').filter({ hasText: 'unavailable' }).waitFor()
+    assert.ok(tiles.length > 0)
+    for (const request of tiles) {
+      assert.equal(request.method(), 'GET')
+      assert.equal(request.headers().referer, undefined)
+      assert.equal(request.headers().cookie, undefined)
+    }
+    await streets.click()
+    assert.equal(await streets.getAttribute('aria-pressed'), 'false')
+    approved = false
+    await el('#search').fill('Bloomsbury, UK')
+    await el('#search').press('Enter')
+    await page.waitForFunction(() => Math.abs(window._map.getCenter().lat - 51.52228) < 0.001)
+    await el('#search').fill('51.5074, -0.1278')
+    await el('#search').press('Enter')
     await el('[data-tab=radius]').click()
     assert.match(await el('#comparison').textContent(), /360\/360 hits · 7 cells/)
     await el('#adapt-filter').uncheck()
@@ -50,11 +90,11 @@ try {
     await page.waitForFunction(() => document.getElementById('share-status').textContent.includes('Shared'))
     const link = await page.evaluate(() => navigator.clipboard.readText())
     assert.ok(link.includes('cell=gcpvj') && !link.includes('51.5074'))
-    offsite.length = 0
+    assert.deepEqual(offsite, [])
     await page.goto(link)
     await page.reload()
     await el('#comparison').waitFor()
-    assert.equal(await el('#street-layer').isChecked(), false)
+    assert.equal(await streets.getAttribute('aria-pressed'), 'false')
     assert.equal(offsite.length, 0)
     await slider('privacy', 8)
     assert.equal((await el('#explore-hash').textContent()).length, 8)
@@ -85,6 +125,7 @@ try {
     await el('#benchmark').click()
     await page.waitForFunction(() => document.getElementById('speed-status').textContent.includes('matching'))
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    assert.deepEqual(offsite, [])
     assert.deepEqual(errors, [])
     console.log(width, 'browser checks passed')
     if (process.env.CAPTURE)
