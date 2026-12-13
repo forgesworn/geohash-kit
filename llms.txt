@@ -14,6 +14,15 @@ ESM-only. The root `geohash-kit` re-exports the whole API. Three subpath exports
 - [ForgeSworn on GitHub](https://github.com/forgesworn): Browse the organisation’s public repositories.
 - [Project source](https://github.com/forgesworn/geohash-kit): Canonical source repository, documentation and release information.
 
+## Radius searches and uncertainty
+
+- core.cellDimensions(hash) returns widthMetres at centre latitude, heightMetres and radiusMetres to the farthest corner.
+- core.createGeohashIndex(hashes).matches(hash) uses a snapshot for repeated bidirectional prefix checks.
+- coverage.coverRadius(lat, lon, metres, options?) covers a spherical disc including the poles and dateline. Defaults are mode 'cover', maxCells 32, minPrecision 1 and maxPrecision 9. Allowed precision is 1–12. Impossible budgets throw RangeError. Filter excess results locally.
+- nostr.createRadiusFilter(lat, lon, metres, options?) returns { '#g': coverRadius(...) }. Publishers need a complete tag ladder up to the selected maxPrecision.
+- coverage.classifyContainment(hash, polygon, options?) returns 'inside', 'outside' or 'uncertain' for the whole cell. It shares the antimeridian option with polygonToGeohashes and geohashesToConvexHull. Set it to 'wrap' for short dateline crossings, default 'reject'.
+- Polygon interiors compact at the first permitted precision. All components share one budget after sibling merges.
+
 ## Install
 
 npm install geohash-kit
@@ -44,7 +53,7 @@ Polygon-to-geohash coverage with adaptive threshold subdivision.
 
 **Coordinate order:** `polygonToGeohashes` accepts `[longitude, latitude]` pairs (GeoJSON order), the opposite of `encode(latitude, longitude)`. This is the most common source of bugs when migrating from `encode`. Rings may be open or closed (`[A, B, C]` and `[A, B, C, A]` give the same result); a ring needs at least three vertices.
 
-- polygonToGeohashes(polygon, options?) → sorted multi-precision hash set (accepts [lon,lat][], GeoJSON Polygon, or MultiPolygon). Options (all optional): minPrecision (default 1), maxPrecision (default 9), maxCells (default 500; maxPrecision steps down to fit, RangeError if even minPrecision does not fit), mergeThreshold (default 1.0, range 0-1; 1.0 emits interior cells at maxPrecision, 0.0 as coarse as minPrecision). Precisions are rounded and clamped to 1-9
+- polygonToGeohashes(polygon, options?) → sorted multi-precision hash set (accepts [lon,lat][], GeoJSON Polygon, or MultiPolygon). Options (all optional): minPrecision (default 1), maxPrecision (default 9), maxCells (default 500; maxPrecision steps down to fit, RangeError if even minPrecision does not fit), mergeThreshold (default 1.0, range 0-1; 1.0 requires 32 siblings, 0.0 requires 24). Precisions are rounded and clamped to 1-9
 - geohashesToGeoJSON(hashes) → GeohashGeoJSON: a FeatureCollection with one Polygon feature per hash, properties { geohash, precision }
 - geohashesToConvexHull(hashes) → [lon, lat][] hull vertices, counter-clockwise ([] for empty input)
 - convexHull(points) → [x, y][] (Andrew's monotone chain, counter-clockwise winding)

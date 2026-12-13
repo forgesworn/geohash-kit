@@ -300,14 +300,11 @@ describe('greedy multi-precision coverage', () => {
     expect(Math.max(...result.map((h) => h.length))).toBe(7)
     // Post-processing merge consolidates interior — multiple precision levels
     const precisions = new Set(result.map((h) => h.length))
-    expect(precisions.size).toBeGreaterThanOrEqual(1)
+    expect(precisions.size).toBeGreaterThanOrEqual(2)
     // No cell should be an ancestor of another (merge is clean)
     const sorted = [...result].sort()
-    for (let i = 0; i < sorted.length; i++) {
-      for (let j = i + 1; j < sorted.length; j++) {
-        expect(sorted[j].startsWith(sorted[i]) && sorted[j].length > sorted[i].length).toBe(false)
-      }
-    }
+    // Descendants sort immediately after their prefix.
+    expect(sorted.some((h,i) => i > 0 && h.startsWith(sorted[i - 1]))).toBe(false)
   })
 
   it('at threshold < 1 interior cells are coarser than edge cells', () => {

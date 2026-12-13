@@ -13,13 +13,15 @@
 [![Nostr](https://img.shields.io/badge/Nostr-Zap%20me-purple)](https://primal.net/p/npub1mgvlrnf5hm9yf0n5mf9nqmvarhvxkc6remu5ec3vf8r0txqkuk7su0e7q2)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/TheCryptoDonkey?logo=githubsponsors&color=ea4aaa&label=Sponsor)](https://github.com/sponsors/TheCryptoDonkey)
 
-**[Interactive Demo](https://forgesworn.github.io/geohash-kit/)** — try every API function on a live map.
+**[Interactive Demo](https://forgesworn.github.io/geohash-kit/)** — spin the globe, inspect cells, draw polygons and compare radius filters on a map.
+
+[![An interactive dotted globe with a grid of geohashes over London](https://raw.githubusercontent.com/forgesworn/geohash-kit/main/docs/preview.jpg)](https://forgesworn.github.io/geohash-kit/)
 
 ## Why geohash-kit?
 
 - **Modern TypeScript**: native types, ESM-only, tree-shakeable subpath exports. Zero dependencies. A modern alternative to `ngeohash` with a different API (names, return shapes and defaults differ; see [Migrating from ngeohash](#migrating-from-ngeohash)).
-- **Smart polygon coverage** — adaptive multi-precision subdivision produces compact geohash sets (coarse interior, fine edges). Other polygon libraries use single-precision brute-force, producing 10-100x more cells for the same area.
-- **Production-hardened** — input validation on all public APIs, RangeError on invalid/infeasible parameters, 736 tests including fuzz and property-based suites.
+- **Smart polygon coverage** — adaptive multi-precision subdivision produces compact geohash sets (coarse interior, fine edges). Use a cell budget to control how much detail to keep along the boundary.
+- **Production-hardened** — input validation on all public APIs, RangeError on invalid/infeasible parameters, frozen encoding vectors, fuzz and property-based suites.
 - **Nostr-native** — generates multi-precision `g`-tag ladders for publishing and location-based `#g` filter arrays for REQ subscriptions. Perfect for building location-based Nostr applications.
 
 ## Install
@@ -81,6 +83,31 @@ const filter = createGTagFilter(51.5074, -0.1278, 5000)
 // { '#g': ['gcpvj', 'gcpvm', ...] }
 ```
 
+## Searching within a radius
+
+```typescript
+import { coverRadius, createGeohashIndex, createRadiusFilter, encode } from 'geohash-kit'
+
+const cells = coverRadius(51.5074, -0.1278, 500, { maxCells: 32 })
+const index = createGeohashIndex(cells)
+index.matches(encode(51.508, -0.128, 9))  // true
+const filter = createRadiusFilter(51.5074, -0.1278, 500, { maxPrecision: 7 })
+```
+
+Use `coverRadius` when the entire circle matters. It returns sorted prefixes covering the
+spherical disc, including across the dateline and at the poles. Boundary cells can extend
+outside the requested distance. Check exact coordinates with `distanceFromCoords` when
+available. Near a pole, a tight cell budget can cover a much larger area than the circle.
+
+`RadiusOptions` accepts `mode: 'cover'`, `maxCells` (default 32), `minPrecision` (1)
+and `maxPrecision` (9). Precisions are integers from 1 to 12. A zero radius returns the
+centre cell at maximum precision. An impossible budget throws `RangeError`.
+
+`createRadiusFilter` puts the same prefixes into `#g`. Set `maxPrecision` to the finest
+precision publishers include in their complete tag ladders. Relays match exact tags.
+The existing `createGTagFilter` still selects just one neighbour ring, which can miss
+events in the requested radius.
+
 ## For Nostr Developers
 
 Nostr relays match `#g` tags by exact equality — there's no prefix matching. An event tagged `["g", "gcpvjb"]` won't match filter `{"#g": ["gcpvj"]}`. The workaround is a **tag ladder**: publish every precision prefix, subscribe at the right precision with neighbour expansion.
@@ -139,6 +166,8 @@ All functions are available from the root `geohash-kit` entry point; the heading
 | `neighbour(hash, direction)` | `string` | Single adjacent cell at the same precision. `direction` is a `Direction` (see below) |
 | `neighbours(hash)` | `Record<Direction, string>` | All 8 adjacent cells, keyed by direction |
 | `contains(a, b)` | `boolean` | Bidirectional prefix containment |
+| `cellDimensions(hash)` | `{ widthMetres, heightMetres, radiusMetres }` | Width at the centre latitude, height and greatest centre-to-corner distance |
+| `createGeohashIndex(candidates)` | `{ matches(hash) }` | Snapshot of the set with binary search for repeated bidirectional prefix checks |
 | `matchesAny(hash, candidates)` | `boolean` | Match against multi-precision set |
 | `distance(hashA, hashB)` | `number` | Haversine distance in metres between cell centres |
 | `distanceFromCoords(lat1, lon1, lat2, lon2)` | `number` | Haversine distance in metres |
@@ -154,9 +183,11 @@ All functions are available from the root `geohash-kit` entry point; the heading
 
 | Function | Returns | Description |
 |----------|---------|-------------|
+| `coverRadius(lat, lon, metres, options?)` | `string[]` | [Budgeted spherical cover](#searching-within-a-radius) |
+| `classifyContainment(hash, polygon, options?)` | `Containment` | Whole cell inside, outside or uncertain at an edge or hole |
 | `polygonToGeohashes(polygon, options?)` | `string[]` | Adaptive threshold polygon coverage, sorted. `polygon` is a `PolygonInput`; see [Polygon input](#polygon-input) |
 | `geohashesToGeoJSON(hashes)` | `GeohashGeoJSON` | GeoJSON `FeatureCollection` for map rendering: one rectangular `Polygon` feature per hash, with `properties: { geohash, precision }` |
-| `geohashesToConvexHull(hashes)` | `[number, number][]` | Convex hull of all cell corners as `[lon, lat]` vertices, counter-clockwise. Empty input gives `[]`; throws if the hashes straddle ±180° longitude |
+| `geohashesToConvexHull(hashes, options?)` | `[number, number][]` | Convex hull of all cell corners as `[lon, lat]` vertices, counter-clockwise. Empty input gives `[]`; throws by default if the hashes straddle ±180° longitude |
 | `convexHull(points)` | `[number, number][]` | Convex hull of `[x, y]` points (Andrew's monotone chain), counter-clockwise; duplicates removed |
 | `deduplicateGeohashes(hashes, options?)` | `string[]` | Remove redundant ancestors, sorted; `{ lossy: true }` merges ≥30/32 siblings |
 | `pointInPolygon(point, polygon)` | `boolean` | Ray-casting point-in-polygon test. `point` is `[lon, lat]` and `polygon` is `[lon, lat][]` (a plain array, not GeoJSON); the ring closes automatically |
@@ -170,7 +201,8 @@ All functions are available from the root `geohash-kit` entry point; the heading
 | `minPrecision` | 1 | Coarsest precision used when subdividing. Rounded and clamped to 1 to 9 |
 | `maxPrecision` | 9 | Finest precision, used along polygon edges. Rounded, clamped to 1 to 9 and never below `minPrecision` |
 | `maxCells` | 500 | Limit on the result size. If exceeded, `maxPrecision` is stepped down until the result fits; throws `RangeError` if even `minPrecision` does not fit |
-| `mergeThreshold` | 1.0 | Clamped to 0 to 1. At 1.0 interior cells are emitted at `maxPrecision` and only complete 32-sibling sets merge; at 0.0 interior cells are as coarse as `minPrecision` and sets of 24 or more merge |
+| `mergeThreshold` | 1.0 | At 1.0 only sets of 32 siblings merge. At 0.0 sets of 24 or more can merge, increasing boundary overshoot |
+| `antimeridian` | `'reject'` | Use `'wrap'` for edges crossing ±180° |
 
 **`PolygonInput`:** `[number, number][] | GeoJSONPolygon | GeoJSONMultiPolygon`
 
@@ -185,7 +217,8 @@ All functions are available from the root `geohash-kit` entry point; the heading
 | Function | Returns | Description |
 |----------|---------|-------------|
 | `createGTagLadder(geohash, minPrecision?)` | `string[][]` | One `['g', prefix]` tag per precision from `minPrecision` (default 1) up to the length of `geohash`. Empty if `minPrecision` exceeds that length |
-| `createGTagFilter(lat, lon, radiusMetres)` | `{ '#g': string[] }` | REQ filter from coordinates. Precision is `radiusToPrecision(radiusMetres)` and the ring count is fixed at 1, so the filter holds the cell containing the point plus its neighbours (up to 9 hashes). This approximates the radius and does not guarantee to cover all of it; use `nearbyFilter` for wider coverage |
+| `createRadiusFilter(lat, lon, radiusMetres, options?)` | `{ '#g': string[] }` | Cover the disc with mixed-precision prefixes |
+| `createGTagFilter(lat, lon, radiusMetres)` | `{ '#g': string[] }` | REQ filter from coordinates. Precision is `radiusToPrecision(radiusMetres)` and the ring count is fixed at 1, so the filter holds the cell containing the point plus its neighbours (up to 9 hashes). This approximates the radius and does not guarantee to cover all of it; use `createRadiusFilter` for complete coverage |
 | `createGTagFilterFromGeohashes(hashes)` | `{ '#g': string[] }` | REQ filter from hash set (validated and de-duplicated) |
 | `expandRings(hash, rings?)` | `string[][]` | Concentric neighbour rings: index 0 is `[hash]` and index `n` is ring `n`. `rings` defaults to 1, is rounded and capped at 10; `0` gives `[[hash]]`; negative or non-finite throws `RangeError` |
 | `nearbyFilter(lat, lon, options?)` | `{ '#g': string[] }` | Encode + expand + filter. `options` is `{ precision?, rings? }` with defaults `precision` 5 and `rings` 1 (up to 9 hashes) |
@@ -194,18 +227,26 @@ All functions are available from the root `geohash-kit` entry point; the heading
 
 ## Polygon Coverage Algorithm
 
-`polygonToGeohashes` uses adaptive threshold recursive subdivision:
+The traversal visits cells in base32 order across all components. It skips exterior cells,
+emits complete interior cells as soon as `minPrecision` permits, and subdivides boundary
+cells. It compacts siblings before deciding whether to retry at a coarser precision.
+A MultiPolygon shares one budget and precision floor. A hole excludes cells entirely
+inside it. Boundary cells may overlap a hole, and holes with fewer than three vertices
+are ignored.
 
-1. BFS from precision-1 cells that overlap the polygon
-2. For each cell: fully inside → emit (if deep enough); at max precision → emit if overlaps; partial → subdivide children
-3. `mergeThreshold` controls interior cell granularity: 1.0 = uniform max precision, 0.0 = coarsest fully-inside cells
-4. If result exceeds `maxCells`, `maxPrecision` is stepped down until the result fits
-5. Post-processing merges sibling sets based on `mergeThreshold` — at threshold 1.0 only complete sets (32/32), at 0.0 as few as 24/32. Result is sorted and deduplicated
-6. If no precision level fits within `maxCells`, a `RangeError` is thrown — increase `maxCells` or reduce the polygon area
-7. **Holes:** GeoJSON Polygon inner rings (holes) are respected — cells fully inside a hole are excluded, cells overlapping a hole boundary subdivide to `maxPrecision` for accuracy. Degenerate holes (< 3 vertices) are silently ignored
-8. **MultiPolygon:** `maxCells` is enforced globally across all child polygons, not per-polygon. The algorithm steps down precision until the merged result fits the budget
+`classifyContainment(hash, polygon)` returns `'inside'`, `'outside'` or `'uncertain'`.
+Use the last case to request a more precise location or check a point against the boundary.
+For dateline crossings, pass `{ antimeridian: 'wrap' }` consistently to
+`polygonToGeohashes`, `classifyContainment` and `geohashesToConvexHull`. This interprets
+long edges as the short crossing. Split rings that wind around a pole first.
+The lower-level `pointInPolygon` still operates on ordinary planar coordinates.
 
-**Memory:** `polygonToGeohashes` builds the full result array in memory. At `maxCells: 100,000` with average hash length 6, this is roughly 1–2 MB — well within typical Node.js/browser limits. For extremely large polygons (millions of cells), consider splitting the polygon into smaller regions and processing each independently.
+## Running the playground
+
+Run `npm run demo` with Node.js 18 or newer and open http://127.0.0.1:48161/.
+The site serves its library modules, fonts and globe locally. The map loads street tiles
+from OpenStreetMap. After source changes run `npm ci` and `npm run build:demo`.
+CI checks that `docs/lib` matches the compiled modules.
 
 ## Comparison
 
@@ -289,12 +330,12 @@ geohash-kit includes comprehensive performance benchmarks for all major function
 npm run bench
 ```
 
-Performance summary:
+Earlier benchmark results (see the benchmark notes for hardware and versions)
 - **Core functions** (encode, decode, bounds, etc.): >5M ops/sec, all sub-100µs
 - **`polygonToGeohashes`** (the main workhorse): 282–7,230 ops/sec depending on polygon size and precision
 - **Nostr functions** (tag ladders, filters): 256k–10M ops/sec
 
-For detailed performance analysis, device comparisons, and optimization guidance, see [docs/BENCHMARKS.md](https://github.com/forgesworn/geohash-kit/blob/main/docs/BENCHMARKS.md).
+For detailed performance analysis, device comparisons, and optimisation guidance, see [docs/BENCHMARKS.md](https://github.com/forgesworn/geohash-kit/blob/main/docs/BENCHMARKS.md).
 
 ## Runtime Compatibility
 

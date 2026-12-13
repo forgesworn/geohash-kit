@@ -1,233 +1,350 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>geohash-kit — Interactive Demo</title>
-
-  <!-- Leaflet -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- App styles -->
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <header>
-    <div class="header-left">
-      <h1>geohash-kit</h1>
-      <p class="tagline">Modern TypeScript geohash toolkit</p>
-    </div>
-    <nav class="tabs">
-      <button class="tab active" data-tab="explore">Explore</button>
-      <button class="tab" data-tab="cover">Cover</button>
-      <button class="tab" data-tab="nostr">Nostr</button>
-    </nav>
-    <div class="header-links">
-      <a href="https://www.npmjs.com/package/geohash-kit" target="_blank" rel="noopener">npm</a>
-      <a href="https://github.com/forgesworn/geohash-kit" target="_blank" rel="noopener">GitHub</a>
-    </div>
-  </header>
-
-  <main>
-    <div id="map"></div>
-
-    <aside id="panel">
-      <!-- Explore panel -->
-      <div class="panel-content" data-panel="explore">
-        <h2>Explore</h2>
-        <p class="hint">Click anywhere on the map to encode a geohash.</p>
-        <div class="field">
-          <label>Mode</label>
-          <div class="btn-group">
-            <button class="btn btn-sm active" id="explore-mode-encode">Encode</button>
-            <button class="btn btn-sm" id="explore-mode-distance">Distance</button>
-            <button class="btn btn-sm" id="explore-mode-children">Children</button>
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07100f" />
+    <title>geohash-kit · Interactive geohash playground</title>
+    <meta
+      name="description"
+      content="Spin the globe, encode coordinates, draw service areas and test Nostr proximity filters in your browser. A zero-dependency TypeScript library."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="geohash-kit · The world, cell by cell." />
+    <meta
+      property="og:description"
+      content="Explore geohashes, draw service areas and compare radius filters in a live playground."
+    />
+    <meta property="og:image" content="https://forgesworn.github.io/geohash-kit/preview.jpg" />
+    <meta
+      property="og:image:alt"
+      content="An interactive dotted globe with a grid of geohashes over London"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="leaflet/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a href="#playground" class="skip">Skip to playground</a>
+    <header class="wrap">
+      <a href="#" class="brand"><img width="35" height="35" src="mark.svg" alt="" />geohash-kit</a>
+      <nav>
+        <a href="#playground">Playground</a><a href="#recipes">Recipes</a
+        ><a href="https://github.com/forgesworn/geohash-kit#api-reference">Docs ↗</a>
+      </nav>
+      <a class="github" href="https://github.com/forgesworn/geohash-kit"
+        ><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+          <path
+            d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.2.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.8.1-.8.1-.8 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.6.1-3.2 0 0 1-.4 3.3 1.2a12 12 0 0 1 6 0C17.4 4.6 18.4 5 18.4 5c.7 1.6.3 2.9.1 3.2.8.8 1.3 1.8 1.3 3.1 0 4.5-2.8 5.5-5.5 5.8.5.4.8 1.1.8 2.2v3.4c0 .4.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"
+          /></svg
+        >GitHub</a
+      >
+    </header>
+    <main>
+      <section class="hero wrap" aria-label="Explore a geohash globe">
+        <div class="intro">
+          <div class="eyebrow"><i></i> TypeScript library <b>/</b> Zero dependencies</div>
+          <h1>The world,<br /><em>cell by cell.</em></h1>
+          <p>
+            Turn coordinates into short codes, cover any shape with a grid and discover nearby Nostr events.
+          </p>
+          <div class="actions">
+            <a class="primary" href="#playground">Open playground <span>↓</span></a>
+            <button class="copy" data-copy="npm i geohash-kit">
+              <span>$</span> npm i geohash-kit <span class="sheets"></span>
+            </button>
           </div>
         </div>
-        <div class="field">
-          <label>Precision</label>
-          <select id="explore-precision">
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5" selected>5</option>
-            <option value="6">6</option>
-            <option value="7">7</option>
-            <option value="8">8</option>
-            <option value="9">9</option>
-          </select>
-        </div>
-        <div id="explore-info" class="hidden">
-          <div class="field">
-            <label>Geohash</label>
-            <span id="explore-hash" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Decoded</label>
-            <span id="explore-decoded" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Error</label>
-            <span id="explore-error" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Cell radius</label>
-            <span id="explore-radius" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>radiusToPrecision</label>
-            <span id="explore-r2p" class="mono"></span>
-          </div>
-          <div class="code-block" id="explore-code"></div>
-        </div>
-        <!-- Distance mode output -->
-        <div id="explore-distance-info" class="hidden">
-          <div class="field">
-            <label>Point A</label>
-            <span id="distance-hash-a" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Point B</label>
-            <span id="distance-hash-b" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Distance</label>
-            <span id="distance-result" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Contains?</label>
-            <span id="distance-contains" class="mono"></span>
-          </div>
-          <div class="code-block" id="distance-code"></div>
-        </div>
-        <!-- Children mode output -->
-        <div id="explore-children-info" class="hidden">
-          <div class="field">
-            <label>Parent</label>
-            <span id="children-parent" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Children (32)</label>
-            <div class="code-block" id="children-list"></div>
-          </div>
-          <div class="code-block" id="children-code"></div>
-        </div>
-      </div>
-
-      <!-- Cover panel -->
-      <div class="panel-content hidden" data-panel="cover">
-        <h2>Cover</h2>
-        <p class="hint">Click on the map to place polygon vertices. Click the first point again or press "Finish" to close the shape.</p>
-        <div id="cover-drawing" class="hidden">
-          <span class="mono" id="cover-vertex-count"></span>
-          <button id="cover-finish" class="btn btn-finish">Finish polygon</button>
-        </div>
-        <div id="cover-pip" class="hidden">
-          <div class="field">
-            <label>pointInPolygon</label>
-            <span id="cover-pip-result" class="mono"></span>
+        <div class="atlas">
+          <canvas
+            id="globe"
+            tabindex="0"
+            aria-label="Interactive world. Drag or use the arrow keys to rotate. Press Enter to explore the centre."
+          ></canvas>
+          <div class="locator">
+            <button id="previous" aria-label="Previous location">←</button
+            ><button id="place" title="Open location in playground">London</button
+            ><button id="next" aria-label="Next location">→</button>
           </div>
         </div>
-        <div id="cover-info" class="hidden">
-          <div class="field">
-            <label>Cells</label>
-            <span id="cover-count" class="mono"></span>
+      </section>
+      <section id="playground" class="wrap">
+        <div class="toolbar">
+          <h2>Playground</h2>
+          <div class="tabs" aria-label="Choose a tool">
+            <button class="tab active" data-tab="explore">Explore</button>
+            <button class="tab" data-tab="cover">Polygon</button>
+            <button class="tab" data-tab="radius">Radius</button>
+            <button class="tab" data-tab="nostr">Nostr</button>
           </div>
-          <div class="field">
-            <label>After dedup</label>
-            <span id="cover-dedup" class="mono"></span>
+        </div>
+        <div class="workspace">
+          <div class="cartography">
+            <div id="map" aria-label="Choose a location on the map"></div>
+            <form class="lookup">
+              <input
+                id="search"
+                placeholder="Geohash or lat, lon"
+                aria-label="Geohash or latitude, longitude"
+                required
+              /><button aria-label="Find location">↵</button>
+            </form>
+            <div id="notice" role="status"></div>
           </div>
-          <div class="field">
-            <label>Precision range</label>
-            <span id="cover-range" class="mono"></span>
-          </div>
-          <div class="field">
-            <label>Max cells</label>
-            <input type="range" id="cover-max-cells" min="50" max="2000" value="500" step="50" />
-            <span id="cover-max-cells-value" class="mono">500</span>
-          </div>
-          <div class="field">
-            <label>Merge threshold</label>
-            <input type="range" id="cover-merge" min="0" max="1" value="0.5" step="0.1" />
-            <span id="cover-merge-value" class="mono">0.5</span>
-          </div>
-          <div class="field">
-            <label>Overlays</label>
-            <div class="btn-group">
-              <button class="btn btn-sm" id="cover-toggle-hull">Convex hull</button>
-              <button class="btn btn-sm" id="cover-toggle-geojson">GeoJSON</button>
+          <aside id="panel">
+            <div class="panel-content hidden" data-panel="radius">
+              <h2>Radius coverage</h2>
+              <p class="hint">
+                Move the centre on the map. Compare a fixed ring with a cover that reaches the edge of the
+                circle.
+              </p>
+              <div class="btn-group">
+                <button id="disc" class="btn active">Cover radius</button
+                ><button class="btn" id="ring">One ring</button>
+              </div>
+              <div class="field">
+                <label for="metres">Radius</label
+                ><input id="metres" type="range" min="100" max="10000" step="100" value="500" /><output
+                  id="metres-out"
+                ></output>
+              </div>
+              <div class="field">
+                <label for="budget">Cell budget</label
+                ><input id="budget" type="range" min="9" max="150" value="32" /><output
+                  id="budget-out"
+                ></output>
+              </div>
+              <div id="comparison" class="mono"></div>
+              <p class="hint">
+                Hits at 90% of the radius, one sample per degree of bearing. A green dot means the event’s tag
+                ladder matches the filter.
+              </p>
+              <pre id="radius-code" class="code-block"></pre>
             </div>
-          </div>
-          <div id="cover-geojson-wrap" class="hidden">
-            <div class="code-block code-block-scroll" id="cover-geojson"></div>
-          </div>
-          <div class="code-block" id="cover-code"></div>
-        </div>
-        <button id="cover-clear" class="btn btn-clear">Clear polygon</button>
-      </div>
+            <!-- Explore panel -->
+            <div class="panel-content" data-panel="explore">
+              <h2>Cell inspector</h2>
+              <p class="hint">Click anywhere on the map to encode a geohash.</p>
+              <div class="field">
+                <label>Mode</label>
+                <div class="btn-group">
+                  <button class="btn btn-sm active" id="explore-mode-encode">Encode</button>
+                  <button class="btn btn-sm" id="explore-mode-distance">Distance</button>
+                  <button class="btn btn-sm" id="explore-mode-children">Children</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="explore-precision">Precision</label>
+                <select id="explore-precision">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5" selected>5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                </select>
+              </div>
+              <div id="explore-info" class="hidden">
+                <div class="field">
+                  <label>Geohash</label>
+                  <span id="explore-hash" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Decoded</label>
+                  <span id="explore-decoded" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Error</label>
+                  <span id="explore-error" class="mono"></span>
+                </div>
+                <div class="field"><label>Size</label><span id="dimensions" class="mono"></span></div>
+                <div class="field">
+                  <label>Corner radius</label>
+                  <span id="explore-radius" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>radiusToPrecision</label>
+                  <span id="explore-r2p" class="mono"></span>
+                </div>
+                <div class="code-block" id="explore-code"></div>
+              </div>
+              <!-- Distance mode output -->
+              <div id="explore-distance-info" class="hidden">
+                <div class="field">
+                  <label>Point A</label>
+                  <span id="distance-hash-a" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Point B</label>
+                  <span id="distance-hash-b" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Distance</label>
+                  <span id="distance-result" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Contains?</label>
+                  <span id="distance-contains" class="mono"></span>
+                </div>
+                <div class="code-block" id="distance-code"></div>
+              </div>
+              <!-- Children mode output -->
+              <div id="explore-children-info" class="hidden">
+                <div class="field">
+                  <label>Parent</label>
+                  <span id="children-parent" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Children (32)</label>
+                  <div class="code-block" id="children-list"></div>
+                </div>
+                <div class="code-block" id="children-code"></div>
+              </div>
+            </div>
 
-      <!-- Nostr panel -->
-      <div class="panel-content hidden" data-panel="nostr">
-        <h2>Nostr</h2>
-        <p class="hint">Click anywhere on the map to generate Nostr tags.</p>
-        <div class="field">
-          <label>Precision</label>
-          <select id="nostr-precision">
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5" selected>5</option>
-            <option value="6">6</option>
-            <option value="7">7</option>
-            <option value="8">8</option>
-            <option value="9">9</option>
-          </select>
-        </div>
-        <div id="nostr-info" class="hidden">
-          <div class="field">
-            <label>g-tag ladder</label>
-            <div class="code-block" id="nostr-ladder"></div>
-          </div>
-          <div class="field">
-            <label>REQ filter (createGTagFilter)</label>
-            <div class="code-block" id="nostr-filter"></div>
-          </div>
-          <div class="field">
-            <label>createGTagFilterFromGeohashes</label>
-            <div class="code-block" id="nostr-from-hashes"></div>
-          </div>
-          <div class="field">
-            <label>nearbyFilter</label>
-            <div class="code-block" id="nostr-nearby"></div>
-          </div>
-          <div class="field">
-            <label>parseGTags example</label>
-            <div class="code-block" id="nostr-parse"></div>
-          </div>
-          <div class="field">
-            <label>Rings</label>
-            <input type="range" id="nostr-rings" min="1" max="3" value="1" step="1" />
-            <span id="nostr-rings-value" class="mono">1</span>
-          </div>
-          <div class="field">
-            <label>Radius (m)</label>
-            <input type="number" id="nostr-radius" value="5000" min="100" max="100000" step="100" />
-          </div>
-          <div class="code-block" id="nostr-code"></div>
-        </div>
-      </div>
-    </aside>
-  </main>
+            <!-- Cover panel -->
+            <div class="panel-content hidden" data-panel="cover">
+              <h2>Polygon coverage</h2>
+              <p class="hint">
+                Tap the map to add vertices, then finish the shape. Tap again to test a location.
+              </p>
+              <div id="cover-drawing" class="hidden">
+                <span class="mono" id="cover-vertex-count"></span>
+                <button id="cover-finish" class="btn btn-finish">Finish polygon</button>
+              </div>
+              <div id="cover-pip" class="hidden">
+                <div class="field">
+                  <label>pointInPolygon</label>
+                  <span id="cover-pip-result" class="mono"></span>
+                </div>
+              </div>
+              <div id="cover-info" class="hidden">
+                <div class="field">
+                  <label>Cells</label>
+                  <span id="cover-count" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>After dedup</label>
+                  <span id="cover-dedup" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label>Precision range</label>
+                  <span id="cover-range" class="mono"></span>
+                </div>
+                <div class="field">
+                  <label for="cover-max-cells">Max cells</label>
+                  <input type="range" id="cover-max-cells" min="50" max="2000" value="500" step="50" />
+                  <span id="cover-max-cells-value" class="mono">500</span>
+                </div>
+                <div class="field">
+                  <label for="cover-merge">Merge threshold</label>
+                  <input type="range" id="cover-merge" min="0" max="1" value="0.5" step="0.1" />
+                  <span id="cover-merge-value" class="mono">0.5</span>
+                </div>
+                <div class="field">
+                  <label>Overlays</label>
+                  <div class="btn-group">
+                    <button class="btn btn-sm" id="cover-toggle-hull">Convex hull</button>
+                    <button class="btn btn-sm" id="cover-toggle-geojson">GeoJSON</button>
+                  </div>
+                </div>
+                <div id="cover-geojson-wrap" class="hidden">
+                  <div class="code-block code-block-scroll" id="cover-geojson"></div>
+                </div>
+                <div class="code-block" id="cover-code"></div>
+              </div>
+              <button id="cover-clear" class="btn btn-clear">Clear polygon</button>
+            </div>
 
-  <footer>
-    &copy; 2026 The Crypto Donkey · Powered by <a href="https://www.npmjs.com/package/geohash-kit" target="_blank" rel="noopener">geohash-kit</a>
-    · <a href="https://github.com/forgesworn/geohash-kit" target="_blank" rel="noopener">GitHub</a>
-  </footer>
-
-  <!-- Leaflet -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- App -->
-  <script type="module" src="demo.js"></script>
-</body>
+            <!-- Nostr panel -->
+            <div class="panel-content hidden" data-panel="nostr">
+              <h2>Nostr</h2>
+              <p class="hint">Click anywhere on the map to generate Nostr tags.</p>
+              <div class="field">
+                <label for="nostr-precision">Precision</label>
+                <select id="nostr-precision">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5" selected>5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                </select>
+              </div>
+              <div id="nostr-info" class="hidden">
+                <div class="field">
+                  <label>g-tag ladder</label>
+                  <div class="code-block" id="nostr-ladder"></div>
+                </div>
+                <div class="field">
+                  <label>REQ filter (createGTagFilter)</label>
+                  <div class="code-block" id="nostr-filter"></div>
+                </div>
+                <div class="field">
+                  <label>createGTagFilterFromGeohashes</label>
+                  <div class="code-block" id="nostr-from-hashes"></div>
+                </div>
+                <div class="field">
+                  <label>nearbyFilter</label>
+                  <div class="code-block" id="nostr-nearby"></div>
+                </div>
+                <div class="field">
+                  <label>parseGTags example</label>
+                  <div class="code-block" id="nostr-parse"></div>
+                </div>
+                <div class="field">
+                  <label for="nostr-rings">Rings</label>
+                  <input type="range" id="nostr-rings" min="1" max="3" value="1" step="1" />
+                  <span id="nostr-rings-value" class="mono">1</span>
+                </div>
+                <div class="field">
+                  <label for="nostr-radius">Radius (m)</label>
+                  <input type="number" id="nostr-radius" value="5000" min="100" max="100000" step="100" />
+                </div>
+                <div class="code-block" id="nostr-code"></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <div class="map-note">Map tiles load from OpenStreetMap. Calculations run in this browser.</div>
+      </section>
+      <section id="recipes" class="wrap">
+        <div class="toolbar">
+          <h2>Try a recipe</h2>
+          <a href="https://github.com/forgesworn/geohash-kit#api-reference">Full API ↗</a>
+        </div>
+        <div class="recipes">
+          <button data-recipe="boundary">
+            <svg viewBox="0 0 290 120" aria-hidden="true"></svg
+            ><strong>Cross the dateline <span>↗</span></strong
+            >Trace one island of cells across ±180°.
+          </button>
+          <button data-recipe="service">
+            <svg viewBox="0 0 290 120" aria-hidden="true"></svg
+            ><strong>Draw a service area <span>↗</span></strong
+            >Balance boundary detail against cell count.
+          </button>
+          <button data-recipe="relay">
+            <svg viewBox="0 0 290 120" aria-hidden="true"></svg><strong>Search a relay <span>↗</span></strong
+            >Build a Nostr filter for nearby events.
+          </button>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="#" class="brand"><img width="26" height="26" src="mark.svg" alt="" />geohash-kit</a
+      ><span>© 2026 The Crypto Donkey</span><a href="https://www.npmjs.com/package/geohash-kit">npm ↗</a
+      ><a href="https://forgesworn.github.io/rendezvous-kit/">rendezvous-kit ↗</a
+      ><a href="credits.txt">Credits</a>
+    </footer>
+    <script src="leaflet/leaflet.js"></script>
+    <script type="module" src="demo.js"></script>
+  </body>
 </html>

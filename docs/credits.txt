@@ -1,0 +1,6 @@
+Globe coastlines from Natural Earth 1:110m, adapted from world-atlas 2.0.2.
+https://www.naturalearthdata.com/about/terms-of-use/
+https://github.com/topojson/world-atlas
+Leaflet 1.9.4 — see leaflet/LICENSE
+Inter and JetBrains Mono — see fonts/Inter-OFL.txt and fonts/JetBrainsMono-OFL.txt
+Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright

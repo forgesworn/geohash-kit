@@ -1,3 +1,11 @@
+# [1.7.0](https://github.com/forgesworn/geohash-kit/compare/v1.6.2...v1.7.0) (2026-12-13)
+
+- Add `coverRadius` and `createRadiusFilter` for budgeted spherical coverage. Keep one-ring filters available.
+- Add `cellDimensions`, `classifyContainment` and `createGeohashIndex`.
+- Compact polygon interiors and sibling groups before applying the global budget. Validate all components and respect the minimum precision. Support opt-in dateline wrapping for polygons and hulls.
+- Fix polar neighbour precision and round-off in near-antipodal distances.
+- Rebuild the interactive playground with a globe, a radius comparison and runnable map examples.
+
 # [1.6.2](https://github.com/forgesworn/geohash-kit/compare/v1.6.1...v1.6.2) (2026-10-19)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "geohash-kit",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "description": "Modern TypeScript geohash toolkit — encode, decode, cover polygons, and build Nostr filters",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,7 +29,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "bench": "vitest bench",
-    "vectors:check": "node ./scripts/check-vectors.mjs"
+    "vectors:check": "node ./scripts/check-vectors.mjs",
+    "demo": "node scripts/preview.mjs",
+    "build:demo": "npm run build && node scripts/build-demo.mjs"
   },
   "keywords": [
     "geohash",
